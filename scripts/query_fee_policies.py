@@ -321,27 +321,55 @@ else:
     print(f"  To query manually, call tokenOwed({TREASURY}, <currency>) on BookManager.")
     print(f"  tokenOwed selector: 0x{keccak(b'tokenOwed(address,address)')[:4].hex()}")
 
-# ── Revenue estimate ──────────────────────────────────────────────────────────
+# ── Revenue estimate (with DefiLlama reference) ──────────────────────────────
 
 print(f"\n{'─' * 110}")
-print("ESTIMATED FEE REVENUE")
+print("FEE REVENUE ESTIMATES & QUARTERLY PROJECTIONS")
 print(f"{'─' * 110}")
 
 taker_bps = TAKER_POLICY_BASE.rate_bps
+
+# DefiLlama reference point (from web search snippet, April 2026)
+DEFILLAMA_ANNUAL_REV = 46_900  # ~$46.9K annual revenue reported by DefiLlama
+defillama_daily_fee = DEFILLAMA_ANNUAL_REV / 365
+defillama_implied_daily_vol = defillama_daily_fee / (taker_bps / 10000)
+defillama_quarterly_fee = DEFILLAMA_ANNUAL_REV / 4
+
+# User-provided assumption
 daily_fee = DAILY_VOLUME_USD * (taker_bps / 10000)
 annual_fee = daily_fee * 365
-
-print(f"  Taker fee rate:         {taker_bps:.1f} bps ({TAKER_POLICY_BASE.rate_percent:.4f}%)")
-print(f"  Maker fee rate:         {MAKER_POLICY_BASE.rate_bps:.1f} bps (no cost to vault)")
-print(f"  Daily volume (assumed): ${DAILY_VOLUME_USD:,.0f}")
-print(f"  Daily taker fee rev:    ${daily_fee:,.2f}")
-print(f"  Annualised taker fee:   ${annual_fee:,.0f}")
-print(f"  Net to treasury:        ${annual_fee:,.0f}/yr (maker rebate is 0, so net = gross)")
+quarterly_fee = annual_fee / 4
 
 print(f"""
-  Note: Since maker fee is 0 bps on Base, the vault neither pays nor receives
-  anything beyond the trade itself. The entire {taker_bps:.1f} bps taker fee flows
-  to the treasury. At $1.4M/day volume, this yields ~${annual_fee:,.0f}/year.
+  Fee rates:
+    Taker fee:  {taker_bps:.1f} bps ({TAKER_POLICY_BASE.rate_percent:.4f}%)
+    Maker fee:  {MAKER_POLICY_BASE.rate_bps:.1f} bps (no cost to vault)
+
+  ┌─────────────────────────────────────────────────────────────────────────┐
+  │ ESTIMATE A: Based on DefiLlama data (~$46.9K annual revenue)          │
+  │ Source: defillama.com/protocol/clober (snapshot Apr 2026)             │
+  ├───────────────────────────────────┬─────────────────────────────────────┤
+  │ Implied daily volume              │ ${defillama_implied_daily_vol:>12,.0f}                     │
+  │ Implied daily fee revenue         │ ${defillama_daily_fee:>12,.2f}                     │
+  │ Quarterly fee revenue (est.)      │ ${defillama_quarterly_fee:>12,.0f}                     │
+  │ Annual fee revenue                │ ${DEFILLAMA_ANNUAL_REV:>12,.0f}                     │
+  ├───────────────────────────────────┴─────────────────────────────────────┤
+  │ ESTIMATE B: Based on $1.4M/day volume assumption                      │
+  ├───────────────────────────────────┬─────────────────────────────────────┤
+  │ Daily volume (assumed)            │ ${DAILY_VOLUME_USD:>12,.0f}                     │
+  │ Daily taker fee revenue           │ ${daily_fee:>12,.2f}                     │
+  │ Quarterly fee revenue (est.)      │ ${quarterly_fee:>12,.0f}                     │
+  │ Annual taker fee revenue          │ ${annual_fee:>12,.0f}                     │
+  └───────────────────────────────────┴─────────────────────────────────────┘
+
+  Note: DefiLlama's $46.9K figure covers ALL Clober chains & pairs (not just
+  ETH-USDC on Base). The ETH-USDC pair's share depends on its proportion of
+  total protocol volume. At 1 bps taker fee, $46.9K annual revenue implies
+  ~${defillama_implied_daily_vol:,.0f}/day total protocol volume across all chains.
+
+  For actual per-pair quarterly data, run the subgraph query script:
+    bun run scripts/query_historical_fees.ts
+  (requires network access to api.goldsky.com)
 """)
 
 # ── Acceptance criteria checklist ─────────────────────────────────────────────
